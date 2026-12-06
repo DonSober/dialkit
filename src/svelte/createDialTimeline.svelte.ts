@@ -68,7 +68,7 @@ export function createDialTimeline<T extends TimelineConfig>(
       flatValues = initialValues;
       const initialStatic = computeStaticTimeline(parsed, initialValues);
       TimelineStore.register(
-        buildTimelineMeta(panelId, name, initialStatic.duration, parsed, options?.loop),
+        buildTimelineMeta(panelId, name, initialStatic.duration, parsed, options?.loop, options?.track),
         { autoplay: options?.autoplay ?? true }
       );
       transport = TimelineStore.getTransport(panelId);
@@ -103,7 +103,7 @@ export function createDialTimeline<T extends TimelineConfig>(
   });
 
   $effect(() => {
-    const meta = buildTimelineMeta(panelId, name, staticTimeline.duration, parsed, options?.loop);
+    const meta = buildTimelineMeta(panelId, name, staticTimeline.duration, parsed, options?.loop, options?.track);
     untrack(() => TimelineStore.update(meta));
   });
 

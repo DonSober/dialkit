@@ -1,6 +1,6 @@
 {
   "name": "dialkit",
-  "version": "2.3.0",
+  "version": "2.3.0-mekwek.1",
   "description": "Live controls for tuning interfaces in React, Solid, Svelte, Vue, Lit, and plain JavaScript",
   "type": "module",
   "sideEffects": [
@@ -139,8 +139,8 @@
     "react-dom": ">=18.0.0",
     "solid-js": ">=1.6.0",
     "svelte": ">=5.8.0",
-    "vue": ">=3.3.0",
-    "vite": "^5.4.12 || >=6.0.9"
+    "vite": "^5.4.12 || >=6.0.9",
+    "vue": ">=3.3.0"
   },
   "peerDependenciesMeta": {
     "lit": {
@@ -177,6 +177,7 @@
     "@types/node": "^20.19.43",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
+    "@vueuse/core": "^15.1.0",
     "esbuild-plugin-solid": "^0.6.0",
     "lit": "^3.3.3",
     "magic-string": "^1.4.5",
@@ -184,6 +185,7 @@
     "motion-v": "^2.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-test-renderer": "^18.3.1",
     "solid-js": "^1.9.0",
     "svelte": "^5.0.0",
     "svelte-check": "^4.0.0",

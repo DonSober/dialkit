@@ -6,28 +6,53 @@ import { motion, AnimatePresence } from 'motion/react';
 import { getDialKitPortalRoot, getDropdownPosition, observeDropdownPosition, type DropdownPosition } from '../dropdown-position';
 import { ICON_CHEVRON } from '../icons';
 import { eventWithin } from '../dom-root';
-
-type SelectOption = string | { value: string; label: string };
+import { useHints } from '../hooks/useHints';
+import type { SelectConfig, SelectOption } from '../store/DialStore';
+import { SegmentedControl } from './SegmentedControl';
+import { usePresenceResync } from '../hooks/usePresenceResync';
 
 interface SelectControlProps {
   label: string;
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
+  display?: SelectConfig['display'];
+  hideLabel?: boolean;
+  hint?: string;
 }
 
 function toTitleCase(s: string): string {
   return s.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function normalizeOptions(options: SelectOption[]): { value: string; label: string }[] {
+function normalizeOptions(options: SelectOption[]): Exclude<SelectOption, string>[] {
   return options.map((opt) =>
     typeof opt === 'string' ? { value: opt, label: toTitleCase(opt) } : opt
   );
 }
 
-export function SelectControl({ label, value, options, onChange }: SelectControlProps) {
+export function SelectControl(props: SelectControlProps) {
+  useHints(!!props.hint);
+  return props.display === 'segmented' ? <SegmentedSelect {...props} /> : <SelectDropdown {...props} />;
+}
+
+function SegmentedSelect({ label, value, options, onChange, hideLabel, hint }: SelectControlProps) {
+  return (
+    <div className="dialkit-labeled-control" data-hide-label={hideLabel ? 'true' : undefined} data-hint={hint}>
+      {!hideLabel && <span className="dialkit-labeled-control-label">{label}</span>}
+      <SegmentedControl
+        options={normalizeOptions(options)}
+        value={value}
+        onChange={onChange}
+        label={label}
+      />
+    </div>
+  );
+}
+
+function SelectDropdown({ label, value, options, onChange, hint }: SelectControlProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const resyncPresence = usePresenceResync();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
@@ -75,7 +100,7 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
   }, [isOpen]);
 
   return (
-    <div className="dialkit-select-row">
+    <div className="dialkit-select-row" data-hint={hint}>
       <button
         ref={triggerRef}
         className="dialkit-select-trigger"
@@ -104,7 +129,7 @@ export function SelectControl({ label, value, options, onChange }: SelectControl
       </button>
 
       {portalTarget && createPortal(
-        <AnimatePresence>
+        <AnimatePresence onExitComplete={resyncPresence}>
           {isOpen && pos && (
             <motion.div
               ref={dropdownRef}

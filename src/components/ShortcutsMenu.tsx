@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { eventWithin, getPopupContainer } from '../dom-root';
 import { motion, AnimatePresence } from 'motion/react';
+import { usePresenceResync } from '../hooks/usePresenceResync';
 import { DialStore, ShortcutConfig } from '../store/DialStore';
 
 interface ShortcutsMenuProps {
@@ -30,6 +31,7 @@ function formatInteraction(sc: ShortcutConfig): string {
 
 export function ShortcutsMenu({ panelId }: ShortcutsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const resyncPresence = usePresenceResync();
   const [panel, setPanel] = useState(() => DialStore.getPanel(panelId));
   useEffect(() => {
     const update = () => setPanel(DialStore.getPanel(panelId));
@@ -79,24 +81,11 @@ export function ShortcutsMenu({ panelId }: ShortcutsMenuProps) {
   if (shortcuts.length === 0) return null;
 
   // Build shortcut rows with labels from controls
-  const rows = shortcuts.map(([path, shortcut]) => {
-    // Find control label
-    const findLabel = (controls: typeof panel.controls): string => {
-      for (const c of controls) {
-        if (c.path === path) return c.label;
-        if (c.type === 'folder' && c.children) {
-          const found = findLabel(c.children);
-          if (found) return found;
-        }
-      }
-      return path;
-    };
-    return {
-      path,
-      shortcut,
-      label: findLabel(panel.controls),
-    };
-  });
+  const rows = shortcuts.map(([path, shortcut]) => ({
+    path,
+    shortcut,
+    label: DialStore.getControl(panel.id, path)?.label ?? path,
+  }));
 
   return (
     <>
@@ -104,7 +93,7 @@ export function ShortcutsMenu({ panelId }: ShortcutsMenuProps) {
         ref={triggerRef}
         className="dialkit-shortcuts-trigger"
         onClick={toggle}
-        title="Keyboard shortcuts"
+        aria-label="Keyboard shortcuts"
         type="button" aria-haspopup="dialog" aria-expanded={isOpen}
         whileTap={{ scale: 0.9 }}
         transition={{ type: 'spring', visualDuration: 0.15, bounce: 0.3 }}
@@ -120,7 +109,7 @@ export function ShortcutsMenu({ panelId }: ShortcutsMenuProps) {
       </motion.button>
 
       {createPortal(
-        <AnimatePresence>
+        <AnimatePresence onExitComplete={resyncPresence}>
           {isOpen && (
             <motion.div
               ref={dropdownRef}

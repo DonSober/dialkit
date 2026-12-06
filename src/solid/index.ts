@@ -43,28 +43,53 @@ export { ColorControl } from './components/ColorControl';
 export { ImageControl } from './components/ImageControl';
 export { DialPad } from './components/DialPad';
 export type { DialPadProps } from '../dial-pad-control';
+export { AnchorControl } from './components/AnchorControl';
+export type { AnchorControlProps } from '../anchor-control';
+export { BackgroundControl } from './components/BackgroundControl';
+export type { BackgroundControlProps } from '../background-control';
+export { backgroundGradientCss, backgroundMediaCss, paintGradient } from '../background';
 export { PresetManager } from './components/PresetManager';
 export { VersionGallery } from './components/VersionGallery';
 export { ShortcutsMenu } from './components/ShortcutsMenu';
 export { ControlRenderer } from './components/ControlRenderer';
 
 // Store exports
-export { DialStore } from '../store/DialStore';
+export { DialStore, withVisibility } from '../store/DialStore';
 export type {
   SpringConfig,
   EasingConfig,
   TransitionConfig,
   ActionConfig,
   SelectConfig,
+  SelectOption,
   ColorConfig,
   ImageConfig,
   ImageOption,
   DialPadAxis,
   DialPadConfig,
   DialPadValue,
+  BackgroundConfig,
+  BackgroundValue,
+  BackgroundValueUpdate,
+  BackgroundGradient,
+  BackgroundMedia,
+  BackgroundMediaDisplay,
+  BackgroundMediaFit,
+  BackgroundMediaRatio,
+  BackgroundMode,
+  GradientHandles,
+  GradientPoint,
+  GradientStop,
+  GradientShape,
+  SavedGradient,
+  AnchorConfig,
+  AnchorValue,
   TextConfig,
   ShortcutConfig,
   Preset,
+  TransitionMode,
+  TransitionPreset,
+  CopiedTransition,
   DialValue,
   DialConfig,
   DialKitPersistOptions,
@@ -72,4 +97,7 @@ export type {
   ResolvedValues,
   ControlMeta,
   PanelConfig,
+  VisibleWhen,
+  VisibleWhenValue,
+  ControlWithVisibility,
 } from '../store/DialStore';

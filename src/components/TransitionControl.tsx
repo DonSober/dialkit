@@ -1,11 +1,16 @@
-import { formatEase, parseEase } from '../easing-geometry';
-import { SpringConfig, EasingConfig, TransitionConfig, DialStore, isPhysicsSpring, SPRING_DEFAULTS } from '../store/DialStore';
+import { createEaseIntensity } from '../easing-geometry';
+import { mountEaseFields, type EaseFieldsProps } from '../easing-control';
+import { SpringConfig, EasingConfig, TransitionConfig, DialStore, isPhysicsSpring, SPRING_DEFAULTS, type CopiedTransition } from '../store/DialStore';
+import { TRANSITION_HINTS, transitionPresetName } from '../transition-presets';
+import { mountTransitionCopy, mountTransitionPresets, type TransitionCopyProps, type TransitionPresetsProps } from '../transition-presets-control';
 import { Folder } from './Folder';
 import { Slider } from './Slider';
 import { SegmentedControl } from './SegmentedControl';
 import { SpringVisualization } from './SpringVisualization';
 import { EasingVisualization } from './EasingVisualization';
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { HINTS } from '../hints';
+import { useHints } from '../hooks/useHints';
 
 interface TransitionControlProps {
   panelId: string;
@@ -23,9 +28,16 @@ interface TransitionControlProps {
     max?: number;
     step?: number;
   };
+  /** Shows a reset button in the header. See Folder.onReset. */
+  onReset?: () => void;
+  changed?: boolean;
+  hint?: string;
 }
 
 type CurveMode = 'easing' | 'simple' | 'advanced';
+
+const subscribeTransitions = (callback: () => void) => DialStore.subscribeTransitions(callback);
+const getTransitionPresets = () => DialStore.getTransitionPresets();
 
 export function TransitionControl({
   panelId,
@@ -35,6 +47,9 @@ export function TransitionControl({
   onChange,
   hideDuration = false,
   durationControl,
+  onReset,
+  changed,
+  hint,
 }: TransitionControlProps) {
   const subscribe = useCallback(
     (callback: () => void) => DialStore.subscribe(panelId, callback),
@@ -45,6 +60,8 @@ export function TransitionControl({
     [panelId, path]
   );
   const mode = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const savedPresets = useSyncExternalStore(subscribeTransitions, getTransitionPresets, getTransitionPresets);
+  useHints(true);
 
   const isEasing = mode === 'easing';
   const isSimpleSpring = mode === 'simple';
@@ -75,6 +92,14 @@ export function TransitionControl({
   // The mode follows the value, so switching mode is writing that mode's value.
   const handleModeChange = (newMode: CurveMode) => onChange(cache.current[newMode]);
 
+  // Intensity scales the curve it started from; 50% is that curve.
+  const [intensity] = useState(createEaseIntensity);
+
+  const handlePaste = (copied: CopiedTransition) => {
+    DialStore.updateTransitionMode(panelId, path, copied.mode);
+    onChange(copied.value);
+  };
+
   const handleSpringUpdate = (key: keyof SpringConfig, val: number) => {
     if (isSimpleSpring) {
       const { stiffness, damping, mass, ...rest } = spring;
@@ -94,22 +119,17 @@ export function TransitionControl({
         else handleSpringUpdate('visualDuration', next);
       })}
       min={durationControl?.min ?? 0.1}
-      max={durationControl?.max ?? (isEasing ? 2 : 1)}
+      max={durationControl?.max ?? (isEasing ? 2 : 5)}
       step={durationControl?.step ?? 0.05}
       unit="s"
+      hint={isEasing ? HINTS.easingDuration : HINTS.springDuration}
     />
   ) : null;
 
   return (
-    <Folder title={label} defaultOpen={true}>
+    <Folder title={label} defaultOpen={true} hint={hint} onReset={onReset} changed={changed} actions={<TransitionCopy mode={mode} value={isEasing ? easing : spring} onPaste={handlePaste} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {isEasing ? (
-          <EasingVisualization easing={easing} onChange={(ease) => onChange({ ...easing, ease })} />
-        ) : (
-          <SpringVisualization spring={spring} isSimpleMode={isSimpleSpring} />
-        )}
-
-        <div className="dialkit-labeled-control">
+        <div className="dialkit-labeled-control dialkit-transition-type" data-hint={HINTS.transitionType}>
           <span className="dialkit-labeled-control-label">Type</span>
           <SegmentedControl
             options={[
@@ -123,59 +143,79 @@ export function TransitionControl({
         </div>
 
         {isEasing ? (
+          <EasingVisualization easing={easing} onChange={(ease) => onChange({ ...easing, ease })} />
+        ) : (
+          <SpringVisualization spring={spring} isSimpleMode={isSimpleSpring} />
+        )}
+
+        {isEasing ? (
           <>
-            <EaseTextInput ease={easing.ease} onChange={(newEase) => onChange({ ...easing, ease: newEase })} />
+            <EaseFields ease={easing.ease} onChange={(ease) => onChange({ ...easing, ease })} />
+            <Slider
+              label="Intensity"
+              value={intensity.read(easing.ease)}
+              onChange={(v) => onChange({ ...easing, ease: intensity.apply(easing.ease, v) })}
+              min={0}
+              max={100}
+              step={1}
+              unit="%"
+              hint={TRANSITION_HINTS.intensity}
+            />
           </>
         ) : isSimpleSpring ? (
-          <Slider label="Bounce" value={spring.bounce ?? SPRING_DEFAULTS.bounce} onChange={(v) => handleSpringUpdate('bounce', v)} min={0} max={1} step={0.05} />
+          <Slider label="Bounce" value={spring.bounce ?? SPRING_DEFAULTS.bounce} onChange={(v) => handleSpringUpdate('bounce', v)} min={0} max={1} step={0.05} hint={HINTS.bounce} />
         ) : (
           <>
-            <Slider label="Stiffness" value={spring.stiffness ?? SPRING_DEFAULTS.stiffness} onChange={(v) => handleSpringUpdate('stiffness', v)} min={1} max={1000} step={10} />
-            <Slider label="Damping" value={spring.damping ?? SPRING_DEFAULTS.damping} onChange={(v) => handleSpringUpdate('damping', v)} min={1} max={100} step={1} />
-            <Slider label="Mass" value={spring.mass ?? SPRING_DEFAULTS.mass} onChange={(v) => handleSpringUpdate('mass', v)} min={0.1} max={10} step={0.1} />
+            <Slider label="Stiffness" value={spring.stiffness ?? SPRING_DEFAULTS.stiffness} onChange={(v) => handleSpringUpdate('stiffness', v)} min={1} max={1000} step={10} hint={HINTS.stiffness} />
+            <Slider label="Damping" value={spring.damping ?? SPRING_DEFAULTS.damping} onChange={(v) => handleSpringUpdate('damping', v)} min={1} max={100} step={1} hint={HINTS.damping} />
+            <Slider label="Mass" value={spring.mass ?? SPRING_DEFAULTS.mass} onChange={(v) => handleSpringUpdate('mass', v)} min={0.1} max={10} step={0.1} hint={HINTS.mass} />
           </>
         )}
         {durationSlider}
+
+        <Folder title="Presets" defaultOpen={false} hint={TRANSITION_HINTS.presets} meta={transitionPresetName(isEasing ? easing : spring, mode, savedPresets)}>
+          <TransitionPresets mode={mode} value={isEasing ? easing : spring} onChange={onChange} />
+        </Folder>
       </div>
     </Folder>
   );
 }
 
-function EaseTextInput({ ease, onChange }: { ease: [number, number, number, number]; onChange: (ease: [number, number, number, number]) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+function TransitionPresets(props: TransitionPresetsProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const control = useRef<ReturnType<typeof mountTransitionPresets>>();
+  const latest = useRef(props);
+  latest.current = props;
+  useEffect(() => {
+    control.current = mountTransitionPresets(host.current!, latest.current);
+    return () => control.current?.destroy();
+  }, []);
+  useEffect(() => { control.current?.update(props); });
+  return <div ref={host} />;
+}
 
-  const handleFocus = () => {
-    setDraft(formatEase(ease));
-    setEditing(true);
-  };
+function TransitionCopy(props: TransitionCopyProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const control = useRef<ReturnType<typeof mountTransitionCopy>>();
+  const latest = useRef(props);
+  latest.current = props;
+  useEffect(() => {
+    control.current = mountTransitionCopy(host.current!, latest.current);
+    return () => control.current?.destroy();
+  }, []);
+  useEffect(() => { control.current?.update(props); });
+  return <div ref={host} />;
+}
 
-  const handleBlur = () => {
-    const parsed = parseEase(draft);
-    if (parsed) onChange(parsed);
-    setEditing(false);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      (e.target as HTMLInputElement).blur();
-    }
-  };
-
-  return (
-    <div className="dialkit-labeled-control">
-      <span className="dialkit-labeled-control-label">Ease</span>
-      <input
-        type="text"
-        aria-label="Bézier coordinates"
-        className="dialkit-text-input"
-        value={editing ? draft : formatEase(ease)}
-        onChange={(e) => setDraft(e.target.value)}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        spellCheck={false}
-      />
-    </div>
-  );
+function EaseFields(props: EaseFieldsProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const control = useRef<ReturnType<typeof mountEaseFields>>();
+  const latest = useRef(props);
+  latest.current = props;
+  useEffect(() => {
+    control.current = mountEaseFields(host.current!, latest.current);
+    return () => control.current?.destroy();
+  }, []);
+  useEffect(() => { control.current?.update(props); });
+  return <div ref={host} />;
 }

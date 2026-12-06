@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { DialStore, PanelConfig } from '../store/DialStore';
+import { resolveOpenFolder } from '../accordion';
+import { HINTS, HintStore } from '../hints';
+import { useHints } from '../hooks/useHints';
 import { ControlRenderer } from './ControlRenderer';
 import { Folder } from './Folder';
 import { SourceActions } from './SourceActions';
@@ -10,13 +13,21 @@ interface PanelProps {
   panel: PanelConfig;
   defaultOpen?: boolean;
   inline?: boolean;
+  accordion?: boolean;
+  openFolder?: string | null;
+  onOpenFolderChange?: (path: string | null) => void;
   onOpenChange?: (open: boolean) => void;
   variant?: 'root' | 'section';
   toolbarExtra?: ReactNode;
   theme?: 'light' | 'dark' | 'system';
 }
 
-export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange, variant = 'root', toolbarExtra, theme }: PanelProps) {
+const subscribeHints = (listener: () => void) => HintStore.subscribe(listener);
+const getHintTipSeen = () => HintStore.isTipSeen();
+const getServerHintTipSeen = () => true;
+
+export function Panel({ panel, defaultOpen = true, inline = false, accordion = false, openFolder, onOpenFolderChange, onOpenChange, variant = 'root', toolbarExtra, theme }: PanelProps) {
+  useHints(true);
   const subscribe = useCallback(
     (callback: () => void) => DialStore.subscribe(panel.id, callback),
     [panel.id]
@@ -36,6 +47,7 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
   // The store owns open/collapsed state so it can be driven programmatically.
   const storeOpen = useSyncExternalStore(subscribe, getOpenSnapshot, getOpenSnapshot);
   const isOpen = storeOpen ?? defaultOpen;
+  const hintTipSeen = useSyncExternalStore(subscribeHints, getHintTipSeen, getServerHintTipSeen);
 
   useEffect(() => {
     DialStore.initPanelOpen(panel.id, defaultOpen);
@@ -49,7 +61,19 @@ export function Panel({ panel, defaultOpen = true, inline = false, onOpenChange,
   const renderControls = () => (
     <>
       <VersionGallery panelId={panel.id} theme={theme} />
-      <ControlRenderer panelId={panel.id} controls={panel.controls} values={values} />
+      <ControlRenderer
+        panelId={panel.id}
+        controls={panel.controls}
+        values={values}
+        openFolder={accordion ? resolveOpenFolder(panel.controls, openFolder) : undefined}
+        onOpenFolderChange={onOpenFolderChange}
+        animateControls
+      />
+      {!hintTipSeen && (
+        <p className="dialkit-hint-tip">
+          Hold <kbd className="dialkit-hint-tip-key">H</kbd> over a control to see what it does.
+        </p>
+      )}
     </>
   );
 

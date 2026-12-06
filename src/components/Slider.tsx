@@ -2,9 +2,10 @@ import { handleSliderKey } from '../control-keyboard';
 import { useRef, useState, useEffect } from 'react';
 import { motion, useMotionValue, useTransform, animate } from 'motion/react';
 import type { ShortcutConfig } from '../store/DialStore';
-import { decimalsForStep, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
+import { decimalsForStep, isWordUnit, roundValue, snapToDecile, formatSliderShortcut } from '../shortcut-utils';
 import { startPointerGesture, type StopGesture } from '../pointer-gesture';
 import { syncTruncatedTitle } from '../truncated-title';
+import { useHints } from '../hooks/useHints';
 
 interface SliderProps {
   label: string;
@@ -16,12 +17,16 @@ interface SliderProps {
   unit?: string;
   shortcut?: ShortcutConfig;
   shortcutActive?: boolean;
+  /** @internal A value that arrives with a new count springs into place, like a click on the track. */
+  resetCount?: number;
+  hint?: string;
 }
 
 const CLICK_THRESHOLD = 3;
 const DEAD_ZONE = 32;
 const MAX_CURSOR_RANGE = 200;
 const MAX_STRETCH = 8;
+const SNAP_SPRING = { type: 'spring', stiffness: 300, damping: 25, mass: 0.8 } as const;
 
 export function Slider({
   label,
@@ -33,7 +38,10 @@ export function Slider({
   unit,
   shortcut,
   shortcutActive,
+  resetCount = 0,
+  hint,
 }: SliderProps) {
+  useHints(!!hint);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,16 +93,29 @@ export function Slider({
 
   // Sync from props when not interacting. A click's spring keeps running only
   // while the value is still the one it is heading to; a value that arrives from
-  // anywhere else (a version switch, a shortcut) takes over at once.
+  // anywhere else (a version switch, a shortcut) takes over at once. A folder
+  // reset springs the fill to its new value instead.
+  const seenResetCount = useRef(resetCount);
   useEffect(() => {
+    const isReset = seenResetCount.current !== resetCount;
+    seenResetCount.current = resetCount;
     if (isInteracting) return;
+    if (isReset && fillPercent.get() !== percentage) {
+      animRef.current?.stop();
+      springTargetRef.current = percentage;
+      animRef.current = animate(fillPercent, percentage, {
+        ...SNAP_SPRING,
+        onComplete: () => { animRef.current = null; },
+      });
+      return;
+    }
     if (animRef.current) {
       if (springTargetRef.current === percentage) return;
       animRef.current.stop();
       animRef.current = null;
     }
     fillPercent.jump(percentage);
-  }, [percentage, isInteracting, fillPercent]);
+  }, [percentage, isInteracting, fillPercent, resetCount]);
 
   const positionToValue = (clientX: number) => {
     const { min, max } = latest.current;
@@ -333,7 +354,7 @@ export function Slider({
       });
 
   return (
-    <div ref={wrapperRef} className="dialkit-slider-wrapper">
+    <div ref={wrapperRef} className="dialkit-slider-wrapper" data-hint={hint}>
       <motion.div
         ref={trackRef}
         className={`dialkit-slider ${isActive ? 'dialkit-slider-active' : ''}`}
@@ -423,6 +444,11 @@ export function Slider({
             style={{ cursor: isValueEditable ? 'text' : 'default' }}
           >
             {displayValue}
+            {unit && (
+              <span className="dialkit-slider-unit" data-spaced={isWordUnit(unit) || undefined}>
+                {unit}
+              </span>
+            )}
           </span>
         )}
       </motion.div>

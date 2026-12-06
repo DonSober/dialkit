@@ -44,7 +44,7 @@ export class DialTimelineController<T extends TimelineConfig> implements Reactiv
   }
 
   private meta() {
-    return buildTimelineMeta(this.id, this.name, this.compiled.duration, this.parsed, this.options.loop);
+    return buildTimelineMeta(this.id, this.name, this.compiled.duration, this.parsed, this.options.loop, this.options.track);
   }
 
   hostConnected() {

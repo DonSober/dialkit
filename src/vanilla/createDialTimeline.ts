@@ -32,7 +32,7 @@ export function createDialTimeline<T extends TimelineConfig>(name: string, confi
   const registration = () => ({ retainOnUnmount: options.id !== undefined, legacyId, persist: settings.persist, kind: 'timeline' as const });
   DialStore.registerPanel(id, currentName, parsed.dialConfig, undefined, registration());
   let compiled = computeStaticTimeline(parsed, DialStore.getValues(id));
-  const meta = () => buildTimelineMeta(id, currentName, compiled.duration, parsed, settings.loop);
+  const meta = () => buildTimelineMeta(id, currentName, compiled.duration, parsed, settings.loop, settings.track);
   TimelineStore.register(meta(), { autoplay: settings.autoplay ?? true });
   const actions = {
     play() {

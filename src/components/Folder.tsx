@@ -1,9 +1,12 @@
 import { activateOnKey } from '../control-keyboard';
 import { COLLAPSED_PANEL_SIZE, PANEL_WIDTH } from '../panel-drag';
-import { createPanelSectionTransition, measurePanelHeight, observePanelHeader } from '../panel-size';
+import { createPanelSectionTransition, measurePanelHeight, observePanelHeader, observeScrollFades } from '../panel-size';
 import { useState, useRef, useEffect, useLayoutEffect, ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ICON_CLOSE, ICON_PANEL, ICON_CHEVRON } from '../icons';
+import { ICON_CLOSE, ICON_PANEL, ICON_CHEVRON, ICON_RESET } from '../icons';
+import { HINTS } from '../hints';
+import { useHints } from '../hooks/useHints';
+import { usePresenceResync } from '../hooks/usePresenceResync';
 
 interface FolderProps {
   title: string;
@@ -14,14 +17,27 @@ interface FolderProps {
   inline?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   toolbar?: ReactNode;
+  /** Short text at the end of a nested folder's title row, such as the preset in use. */
+  meta?: string;
+  /** Buttons beside the title of a nested folder, such as a transition's copy and paste. */
+  actions?: ReactNode;
   panelHeightOffset?: number;
+  /** Shows a reset button after the title, visible while `changed` is true. */
+  onReset?: () => void;
+  changed?: boolean;
+  hint?: string;
 }
 
-export function Folder({ title, children, open, defaultOpen = true, isRoot = false, inline = false, onOpenChange, toolbar, panelHeightOffset = 0 }: FolderProps) {
+export function Folder({ title, children, open, defaultOpen = true, isRoot = false, inline = false, onOpenChange, toolbar, meta, actions, panelHeightOffset = 0, onReset, changed = false, hint }: FolderProps) {
+  // A panel's own header, which closes the panel, has a hint by default.
+  const headerHint = hint ?? (isRoot && !inline ? HINTS.panel : undefined);
+  useHints(!!headerHint || (!isRoot && !!onReset));
   const [localOpen, setIsOpen] = useState(defaultOpen);
   const isOpen = open ?? localOpen;
+  const resyncPresence = usePresenceResync();
   const isCollapsed = !isOpen;
   const contentRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
   const sectionTransition = useRef<ReturnType<typeof createPanelSectionTransition> | null>(null);
   const isSection = !isRoot && !!toolbar;
@@ -49,6 +65,7 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
     const el = contentRef.current;
     if (!el) return;
     const stopHeader = observePanelHeader(el);
+    const stopFades = observeScrollFades(el);
     const ro = new ResizeObserver(() => {
       if (isOpen) {
         const h = measurePanelHeight(el);
@@ -56,7 +73,7 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
       }
     });
     ro.observe(el);
-    return () => { ro.disconnect(); stopHeader(); };
+    return () => { ro.disconnect(); stopHeader(); stopFades(); };
   }, [isOpen]);
 
   const handleToggle = () => {
@@ -73,7 +90,7 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
       data-open={String(isOpen)}
     >
       <div className={`dialkit-folder-header ${isRoot ? 'dialkit-panel-header' : ''}`} onClick={handleToggle}>
-        <div className="dialkit-folder-header-top" role={inline && isRoot ? undefined : "button"} tabIndex={inline && isRoot ? undefined : 0} aria-label={title} aria-expanded={isOpen} onKeyDown={(e) => activateOnKey(e, handleToggle)}>
+        <div ref={headerRef} className="dialkit-folder-header-top" data-hint={headerHint} role={inline && isRoot ? undefined : "button"} tabIndex={inline && isRoot ? undefined : 0} aria-label={!isRoot && meta ? `${title}, ${meta}` : title} aria-expanded={isOpen} onKeyDown={(e) => activateOnKey(e, handleToggle)}>
           {isRoot ? (
             isOpen && (
               <div className="dialkit-folder-title-row">
@@ -87,6 +104,7 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
               <span className="dialkit-folder-title">
                 {title}
               </span>
+              {meta && <span className="dialkit-folder-meta">{meta}</span>}
             </div>
           )}
           {isRoot && !inline && (
@@ -121,6 +139,29 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
           )}
         </div>
 
+        {!isRoot && onReset && (
+          <button
+            type="button"
+            className="dialkit-folder-reset"
+            aria-label={`Reset ${title}`}
+            data-hint={HINTS.sectionReset}
+            data-changed={String(changed)}
+            onClick={(e) => {
+              e.stopPropagation();
+              // The button hides once the values are back; keep focus in the header.
+              headerRef.current?.focus();
+              onReset();
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {ICON_RESET.map((d, i) => <path key={i} d={d} />)}
+            </svg>
+          </button>
+        )}
+        {actions && !isRoot && (
+          <div className="dialkit-folder-actions">{actions}</div>
+        )}
+
         {isSection ? (
           <div className="dialkit-panel-section-toolbar-clip">
             <div className="dialkit-panel-section-toolbar" onClick={(e) => e.stopPropagation()}>{toolbar}</div>
@@ -134,7 +175,7 @@ export function Folder({ title, children, open, defaultOpen = true, isRoot = fal
         <div className="dialkit-folder-content">
           <div className="dialkit-folder-inner">{children}</div>
         </div>
-      ) : <AnimatePresence initial={false}>
+      ) : <AnimatePresence initial={false} onExitComplete={resyncPresence}>
         {isOpen && (
           <motion.div
             className="dialkit-folder-content"

@@ -7,7 +7,8 @@ import { getActiveElement } from './dom-root';
 
 // ── Math helpers ──
 
-export { decimalsForStep, roundValue } from './numeric';
+export { decimalsForStep, isWordUnit, roundValue } from './numeric';
+import { roundValue } from './numeric';
 
 export function getEffectiveStep(control: ControlMeta, shortcut: ShortcutConfig): number {
   const range = (control.max ?? 1) - (control.min ?? 0);

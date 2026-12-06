@@ -25,6 +25,18 @@ const nodeHostExternal = {
   },
 };
 
+// The shared controls mount hints too; they must reach the same hints module
+// as the packaged Svelte components, so a page keeps one set of hint listeners.
+const externalHintsPlugin = {
+  name: 'external-hints',
+  setup(build: { onResolve: (options: { filter: RegExp }, callback: () => { path: string; external: boolean }) => void }) {
+    build.onResolve({ filter: /^(\.\.?\/)+hints$/ }, () => ({
+      path: './hints.js',
+      external: true,
+    }));
+  },
+};
+
 export default defineConfig([
   // Store build. Framework entries bundle their own copy of the store code, and
   // pageSingleton (store/shared.ts) makes every copy use the same instance.
@@ -59,23 +71,35 @@ export default defineConfig([
       'image-control': 'src/image-control.ts',
       'dial-pad-control': 'src/dial-pad-control.ts',
       'dial-pad': 'src/dial-pad.ts',
+      'anchor-control': 'src/anchor-control.ts',
+      anchor: 'src/anchor.ts',
+      'fields-control': 'src/fields-control.ts',
+      'background-control': 'src/background-control.ts',
+      background: 'src/background.ts',
       'easing-control': 'src/easing-control.ts',
       'easing-geometry': 'src/easing-geometry.ts',
+      'transition-presets': 'src/transition-presets.ts',
+      'transition-presets-control': 'src/transition-presets-control.ts',
       'control-keyboard': 'src/control-keyboard.ts',
       'dropdown-keyboard': 'src/dropdown-keyboard.ts',
+      'preset-menu': 'src/preset-menu.ts',
       'text-autosize': 'src/text-autosize.ts',
+      'pointer-focus': 'src/pointer-focus.ts',
+      'transition-math': 'src/transition-math.ts',
       'shortcut-utils': 'src/shortcut-utils.ts',
       'pointer-gesture': 'src/pointer-gesture.ts',
       'version-gallery': 'src/version-gallery.ts',
       'dom-root': 'src/dom-root.ts',
       'truncated-title': 'src/truncated-title.ts',
       'source-actions': 'src/source-actions.ts',
+      accordion: 'src/accordion.ts',
+      hints: 'src/hints.ts',
     },
     format: ['esm'],
     dts: true,
     splitting: false,
     sourcemap: true,
-    esbuildPlugins: [externalPackageStorePlugin],
+    esbuildPlugins: [externalPackageStorePlugin, externalHintsPlugin],
   },
   // Dependency-free DOM adapter, including a single script for plain HTML.
   {

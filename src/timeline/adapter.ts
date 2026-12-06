@@ -11,6 +11,9 @@ import {
   clampClipResizeStart,
   clampStepResize,
   clampTrackDelay,
+  canShareTrack,
+  dragTimelineClip,
+  type TimelineClipDragBounds,
   computeClipState,
   isTimelineWheelZoom,
   zoomTimelineFromWheel,
@@ -32,6 +35,13 @@ export interface DialTimelineOptions {
    * play once and looping clips keep cycling forever. Defaults to false.
    */
   loop?: boolean | { from: number };
+  /**
+   * `'single'` lines every clip up on one track: clips play one after
+   * another, and dragging one stops at its neighbors. Holds plain clips
+   * only — groups, steps, props and looping clips need `'rows'`, the
+   * default.
+   */
+  track?: 'rows' | 'single';
 }
 
 export type TimelineActions = {
@@ -59,7 +69,8 @@ export function buildTimelineMeta(
   name: string,
   duration: number,
   parsed: ParsedTimeline,
-  loop: DialTimelineOptions['loop']
+  loop: DialTimelineOptions['loop'],
+  track: DialTimelineOptions['track'] = 'rows'
 ): TimelineMeta {
   const resolvedLoop = resolveTimelineLoop(loop);
   return {
@@ -68,8 +79,23 @@ export function buildTimelineMeta(
     duration,
     loop: resolvedLoop.enabled,
     loopStart: resolvedLoop.start,
+    track: track === 'single' && singleTrackFits(name, parsed) ? 'single' : 'rows',
     clips: parsed.clips,
   };
+}
+
+// Warn once per parsed config — meta is rebuilt on every edit.
+const warnedSingleTrack = new WeakSet<ParsedTimeline>();
+
+function singleTrackFits(name: string, parsed: ParsedTimeline): boolean {
+  if (canShareTrack(parsed.clips)) return true;
+  if (!warnedSingleTrack.has(parsed)) {
+    warnedSingleTrack.add(parsed);
+    console.warn(
+      `[dialkit] Timeline "${name}": track: 'single' holds plain clips only (no groups, steps, props or looping clips) — using rows.`
+    );
+  }
+  return false;
 }
 
 /**
@@ -244,6 +270,8 @@ export type ClipDragOptions = {
   delayMode?: boolean;
   /** Read on every move, because zoom and the timeline length can change mid-drag. */
   getScale: () => { pxPerSecond: number; timelineDuration: number };
+  /** Where the bar may go (single-track neighbours, playhead snap targets). */
+  bounds?: TimelineClipDragBounds;
   onDragStart?: () => void;
   onClick?: (stepKey: string | undefined, anchor: HTMLElement) => void;
   onEnd?: () => void;
@@ -296,6 +324,13 @@ export function startClipDrag(event: PointerEvent, bar: HTMLElement, options: Cl
         write({
           [`${clipKey}.${steps[boundaryIndex].key ?? ''}.duration`]:
             clampStepResize(stepDurations[boundaryIndex] + dt, at, others, timelineDuration),
+        });
+      } else if (options.bounds && !delayMode && mode !== 'boundary' && !(mode === 'start' && steps)) {
+        // Clip bars. Cmd (Ctrl elsewhere) snaps to other clips and the playhead.
+        const result = dragTimelineClip(mode, { at, duration }, dt, options.bounds, next.metaKey || next.ctrlKey);
+        write({
+          ...(mode !== 'end' && { [startPath]: result.at }),
+          ...(mode !== 'move' && { [`${clipKey}.duration`]: result.duration }),
         });
       } else if (mode === 'move') {
         write(delayMode

@@ -1,8 +1,9 @@
 import { activateOnKey } from '../../control-keyboard';
 import { createSignal, createEffect, on, onCleanup, Show, JSX } from 'solid-js';
 import { animate } from 'motion';
-import { ICON_CHEVRON } from '../../icons';
-import type { AnimationHandle } from '../primitives';
+import { ICON_CHEVRON, ICON_RESET } from '../../icons';
+import { HINTS } from '../../hints';
+import { createHints, type AnimationHandle } from '../primitives';
 import { RootPanel } from './RootPanel';
 import { createPanelSectionTransition } from '../../panel-size';
 
@@ -18,14 +19,23 @@ interface FolderProps {
   inline?: boolean;
   /** Optional panel actions that stay with the section title while scrolling. */
   toolbar?: JSX.Element;
+  /** Short text at the end of a nested folder's title row, such as the preset in use. */
+  meta?: string;
+  /** Buttons beside the title of a nested folder, such as a transition's copy and paste. */
+  actions?: JSX.Element;
   /** @deprecated Only meaningful with isRoot. */
   panelHeightOffset?: number;
+  /** Shows a reset button after the title, visible while `changed` is true. */
+  onReset?: () => void;
+  changed?: boolean;
+  hint?: string;
 }
 
 const sectionTransition = { type: 'spring' as const, visualDuration: 0.35, bounce: 0.1 };
 
 /** Collapsible section with animated height and rotating chevron. */
 export function Folder(props: FolderProps) {
+  createHints(() => !!props.hint || !!props.onReset);
   // Root panels are a different component; delegate for old call sites.
   if (props.isRoot) {
     return <RootPanel {...props} />;
@@ -35,6 +45,7 @@ export function Folder(props: FolderProps) {
   const isOpen = () => props.open ?? localOpen();
   const isSection = !!props.toolbar;
   let folderRef: HTMLDivElement | undefined;
+  let headerRef: HTMLDivElement | undefined;
   let panelTransition: ReturnType<typeof createPanelSectionTransition> | undefined;
   const [contentMounted, setContentMounted] = createSignal(props.open ?? props.defaultOpen ?? true);
   let skipFirstAnim = props.open ?? props.defaultOpen ?? true;
@@ -66,8 +77,12 @@ export function Folder(props: FolderProps) {
     );
   }, { defer: true }));
 
+  // motion's stop() does not cancel an animation that has reached its end but
+  // not yet reported it, so a close may only unmount while it is the latest change.
+  let generation = 0;
   createEffect(on(isOpen, (next) => {
     if (isSection) return;
+    const current = ++generation;
     if (next) {
       sectionAnim?.stop();
       sectionAnim = null;
@@ -97,6 +112,7 @@ export function Folder(props: FolderProps) {
         {
           ...sectionTransition,
           onComplete: () => {
+            if (current !== generation) return;
             setContentMounted(false);
             sectionAnim = null;
             sectionContentRef = undefined;
@@ -117,9 +133,12 @@ export function Folder(props: FolderProps) {
   return (
     <div ref={folderRef} class={`dialkit-folder${props.toolbar ? ' dialkit-folder-section' : ''}`} data-open={String(isOpen())}>
       <div class="dialkit-folder-header" onClick={handleToggle}>
-        <div class="dialkit-folder-header-top" role={false ? undefined : "button"} tabIndex={false ? undefined : 0} aria-label={props.title} aria-expanded={isOpen()} onKeyDown={(e) => activateOnKey(e, handleToggle)}>
+        <div ref={headerRef} class="dialkit-folder-header-top" data-hint={props.hint} role={false ? undefined : "button"} tabIndex={false ? undefined : 0} aria-label={props.meta ? `${props.title}, ${props.meta}` : props.title} aria-expanded={isOpen()} onKeyDown={(e) => activateOnKey(e, handleToggle)}>
           <div class="dialkit-folder-title-row">
             <span class="dialkit-folder-title">{props.title}</span>
+            <Show when={props.meta}>
+              <span class="dialkit-folder-meta">{props.meta}</span>
+            </Show>
           </div>
 
           <svg
@@ -136,6 +155,28 @@ export function Folder(props: FolderProps) {
             <path d={ICON_CHEVRON} />
           </svg>
         </div>
+        <Show when={props.onReset}>
+          <button
+            type="button"
+            class="dialkit-folder-reset"
+            aria-label={`Reset ${props.title}`}
+            data-hint={HINTS.sectionReset}
+            data-changed={String(!!props.changed)}
+            onClick={(e) => {
+              e.stopPropagation();
+              // The button hides once the values are back; keep focus in the header.
+              headerRef?.focus();
+              props.onReset?.();
+            }}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              {ICON_RESET.map((d) => <path d={d} />)}
+            </svg>
+          </button>
+        </Show>
+        <Show when={!props.isRoot && props.actions}>
+          {(actions) => <div class="dialkit-folder-actions">{actions()}</div>}
+        </Show>
         <Show when={props.toolbar}>
           <div class="dialkit-panel-section-toolbar-clip">
             <div class="dialkit-panel-section-toolbar" onClick={(e) => e.stopPropagation()}>{props.toolbar}</div>

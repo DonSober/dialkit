@@ -46,27 +46,52 @@ export { default as ColorControl } from './components/ColorControl.svelte';
 export { default as ImageControl } from './components/ImageControl.svelte';
 export { default as DialPad } from './components/DialPad.svelte';
 export type { DialPadProps } from '../dial-pad-control';
+export { default as AnchorControl } from './components/AnchorControl.svelte';
+export type { AnchorControlProps } from '../anchor-control';
+export { default as BackgroundControl } from './components/BackgroundControl.svelte';
+export type { BackgroundControlProps } from '../background-control';
+export { backgroundGradientCss, backgroundMediaCss, paintGradient } from '../background';
 export { default as PresetManager } from './components/PresetManager.svelte';
 export { default as VersionGallery } from './components/VersionGallery.svelte';
 export { default as DialTimeline } from './components/Timeline/DialTimeline.svelte';
 
 // Store exports (via dialkit/store subpath — svelte-package doesn't bundle, so relative paths to src/store would break in dist)
-export { DialStore } from 'dialkit/store';
+export { DialStore, withVisibility } from 'dialkit/store';
 export type {
   SpringConfig,
   EasingConfig,
   TransitionConfig,
   ActionConfig,
   SelectConfig,
+  SelectOption,
   ColorConfig,
   ImageConfig,
   ImageOption,
   DialPadAxis,
   DialPadConfig,
   DialPadValue,
+  BackgroundConfig,
+  BackgroundValue,
+  BackgroundValueUpdate,
+  BackgroundGradient,
+  BackgroundMedia,
+  BackgroundMediaDisplay,
+  BackgroundMediaFit,
+  BackgroundMediaRatio,
+  BackgroundMode,
+  GradientHandles,
+  GradientPoint,
+  GradientStop,
+  GradientShape,
+  SavedGradient,
+  AnchorConfig,
+  AnchorValue,
   TextConfig,
   ShortcutConfig,
   Preset,
+  TransitionMode,
+  TransitionPreset,
+  CopiedTransition,
   DialValue,
   DialConfig,
   DialKitPersistOptions,
@@ -74,4 +99,7 @@ export type {
   ResolvedValues,
   ControlMeta,
   PanelConfig,
+  VisibleWhen,
+  VisibleWhenValue,
+  ControlWithVisibility,
 } from 'dialkit/store';

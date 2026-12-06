@@ -73,7 +73,7 @@ export function createDialTimeline<T extends TimelineConfig>(
       });
     }
 
-    const meta = buildTimelineMeta(panelId, currentName, timelineDuration(), currentParsed, loop);
+    const meta = buildTimelineMeta(panelId, currentName, timelineDuration(), currentParsed, loop, options?.track);
     untrack(() => {
       if (firstRun) TimelineStore.register(meta, { autoplay: options?.autoplay ?? true });
       else TimelineStore.update(meta);

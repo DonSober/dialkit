@@ -12,6 +12,8 @@ page.on('request', request => { if (/^https?:/.test(request.url())) remoteReques
 page.on('pageerror', error => errors.push(error.message));
 // This suite drives the classic version menu.
 const url = pathToFileURL(resolve('examples/vanilla/index.html')).href + '?versions=menu';
+// The hint tip lengthens the panel until H is first held; here it would reach over the timeline's chevron.
+await page.addInitScript(() => localStorage.setItem('dialkit-hint-tip-seen', '1'));
 try {
   await page.goto(url);
   await page.waitForFunction(() => window.demo);
@@ -34,10 +36,30 @@ try {
   await page.keyboard.press('ArrowRight');
   assert.equal((await values()).position.x, .01);
   await page.getByRole('button', { name: 'Pick accent color' }).click();
-  await page.getByRole('textbox', { name: 'CSS color', exact: true }).fill('oklch(0.65 0.18 285 / 0.6)');
+  await page.getByRole('radio', { name: 'RGB', exact: true }).click();
+  assert.equal((await values()).accent, 'rgb(167 139 250)');
+  // The pill slides to the picked format tab and takes its width.
+  await page.waitForFunction(() => {
+    const pill = document.querySelector('.dialkit-color-formats .dialkit-segmented-pill').getBoundingClientRect();
+    const tab = document.querySelector('.dialkit-color-format[aria-checked="true"]').getBoundingClientRect();
+    return Math.abs(pill.left - tab.left) < 0.5 && Math.abs(pill.width - tab.width) < 0.5;
+  });
+  await page.getByRole('spinbutton', { name: 'RGB Green', exact: true }).fill('100');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Shift+ArrowUp');
+  assert.equal((await values()).accent, 'rgb(167 111 250)');
+  // A pasted color switches the mode; the focus stays in the picker.
+  await page.getByRole('radio', { name: 'Hex', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Hex value', exact: true }).fill('rgb(10 20 30)');
+  await page.keyboard.press('Enter');
+  assert.equal((await values()).accent, 'rgb(10 20 30)');
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest('.dialkit-color-popover')));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('dialog', { name: 'Accent color picker' }).count(), 0);
+  await page.getByRole('textbox', { name: 'Accent color value', exact: true }).fill('oklch(0.65 0.18 285 / 0.6)');
   await page.keyboard.press('Enter');
   assert.equal((await values()).accent, 'oklch(0.65 0.18 285 / 0.6)');
-  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /^Choose cover image/ }).click();
   await page.getByRole('button', { name: 'Coral', exact: true }).click();
   assert.ok((await values()).cover.startsWith('data:image/'));
@@ -55,6 +77,28 @@ try {
   await page.getByRole('radio', { name: 'Time', exact: true }).nth(1).click();
   await page.getByRole('radio', { name: 'Easing', exact: true }).nth(1).click();
   assert.equal((await values()).motion.transition.ease[0], .26);
+  // Dragging a Bézier field scrubs it, a click opens it for typing, and a
+  // focused field shows an Intensity drag and keeps the curve when left.
+  const startX = page.getByRole('spinbutton', { name: 'X1', exact: true });
+  await startX.scrollIntoViewIfNeeded();
+  const field = await startX.boundingBox();
+  await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(field.x + field.width / 2 + 15, field.y + field.height / 2, { steps: 5 });
+  await page.mouse.up();
+  assert.equal(await startX.inputValue(), '0.41');
+  assert.equal((await values()).motion.transition.ease[0], .41);
+  await startX.click();
+  assert.equal(await startX.evaluate(input => input === document.activeElement), true);
+  const intensity = await page.getByRole('slider', { name: 'Intensity', exact: true }).boundingBox();
+  await page.mouse.move(intensity.x + intensity.width / 2, intensity.y + intensity.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(intensity.x + intensity.width / 5, intensity.y + intensity.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const scaled = (await values()).motion.transition.ease;
+  assert.notEqual(scaled[2], .6);
+  await page.locator('h1').click();
+  assert.deepEqual((await values()).motion.transition.ease, scaled);
   await page.getByRole('button', { name: 'Motion', exact: true }).click();
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('button', { name: 'Replay', exact: true }).click();
@@ -93,7 +137,8 @@ try {
   assert.ok((await page.locator('.dialkit-panel').boundingBox()).x < 100);
   await bubble.click();
   assert.equal(await bubble.getAttribute('data-collapsed'), 'false');
-  await page.getByRole('button', { name: 'Close panel', exact: true }).click();
+  // The panel now sits over the page's Close button once it has opened, so press it instead of clicking.
+  await page.getByRole('button', { name: 'Close panel', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Open panel', exact: true }).click();
   // Return the panel to its original corner before using the canvas.
   await page.evaluate(() => { window.demo.root.destroy(); window.demo.root = DialKit.createDialRoot({ theme: 'dark', versions: 'menu' }); });
@@ -113,6 +158,8 @@ try {
   assert.ok(await page.evaluate(() => window.demo.timeline.values.card.move.duration) < 2);
   await page.getByRole('button', { name: 'Collapse timeline', exact: true }).click();
   await page.getByRole('button', { name: 'Expand timeline', exact: true }).click();
+  // The ruler's ResizeObserver can lay the rows out again on the next frame; measure after it.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   // Sequence boundaries and independent property tracks remain editable.
   const pulse = page.getByRole('button', { name: 'Edit Pulse', exact: true });
   const boundary = await pulse.locator('[data-boundary="0"]').boundingBox();
@@ -143,6 +190,14 @@ try {
   assert.equal(await page.locator('.dialkit-timeline').isVisible(), true);
   // Persistence and fresh mount use the same public value shape.
   await page.reload(); await page.waitForFunction(() => window.demo);
+  assert.equal((await values()).radius, 52);
+  // A slider's unit follows its value; the editor opens on the bare number.
+  const radius = page.getByRole('slider', { name: 'Radius', exact: true });
+  assert.equal(await radius.locator('.dialkit-slider-unit').textContent(), 'px');
+  await radius.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.getByRole('textbox', { name: 'Radius value' }).inputValue(), '52');
+  await page.keyboard.press('Escape');
   assert.equal((await values()).radius, 52);
   await page.screenshot({ path: '/tmp/dialkit-vanilla.png' });
   await page.evaluate(() => { Object.values(window.demo).forEach(value => value.destroy()); });

@@ -85,23 +85,11 @@ export function ShortcutsMenu(props: ShortcutsMenuProps) {
     const shortcuts = Object.entries(p.shortcuts);
     if (shortcuts.length === 0) return [];
 
-    return shortcuts.map(([path, shortcut]) => {
-      const findLabel = (controls: typeof p.controls): string => {
-        for (const c of controls) {
-          if (c.path === path) return c.label;
-          if (c.type === 'folder' && c.children) {
-            const found = findLabel(c.children);
-            if (found) return found;
-          }
-        }
-        return path;
-      };
-      return {
-        path,
-        shortcut,
-        label: findLabel(p.controls),
-      };
-    });
+    return shortcuts.map(([path, shortcut]) => ({
+      path,
+      shortcut,
+      label: DialStore.getControl(p.id, path)?.label ?? path,
+    }));
   };
 
   const tapTo = (scale: number) => {
@@ -119,7 +107,7 @@ export function ShortcutsMenu(props: ShortcutsMenuProps) {
         onPointerUp={() => tapTo(1)}
         onPointerCancel={() => tapTo(1)}
         onPointerLeave={() => tapTo(1)}
-        title="Keyboard shortcuts"
+        aria-label="Keyboard shortcuts"
         type="button" aria-haspopup="dialog" aria-expanded={dropdown.isOpen()}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
