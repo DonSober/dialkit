@@ -1,5 +1,16 @@
 # DialKit
 
+> **This fork:** [DialKit 2.3.0](https://github.com/joshpuckett/dialkit) with the panel upgrades from
+> [Mekwek/dialkit](https://github.com/Mekwek/dialkit) (`pr/all` at `fce8e48`) merged on top: segmented selects,
+> slider units, grouped transform fields, folder reset, conditional controls (`withVisibility`), anchor grid,
+> hold-H help, motion presets, background control, color picker modes, version lock/rename/reorder, accordion and
+> sticky folders, and single-track timelines. The React adapter and shared core carry every change; the Svelte,
+> Solid, Vue, Lit and vanilla adapters are upstream's with compatibility fixes.
+>
+> Install a built release from the `dist` tags, for example
+> `bun add github:DonSober/dialkit#v2.3.0-mekwek.2` (or `npm install github:DonSober/dialkit#v2.3.0-mekwek.2`).
+> Source lives on `mekwek-2.3`; each tag is that source plus a committed `dist/`.
+
 Live controls for tuning interfaces. Adjust values, compare versions, and edit animation timing in your running app.
 
 Works with React, Solid, Svelte, Vue, Lit, and plain JavaScript, with no runtime dependencies of its own.
