@@ -1,0 +1,1 @@
+{"version":3,"file":"TransitionControl.svelte.d.ts","sourceRoot":"","sources":["../../../src/svelte/components/TransitionControl.svelte"],"names":[],"mappings":"AA6IA,QAAA,MAAM,iBAAiB;WAvHiC,GAAG;WAAS,GAAG;cAAY,GAAG;mBAAiB,OAAO;qBAAmB,GAAG;UAuHrE,CAAC;AAChE,KAAK,iBAAiB,GAAG,UAAU,CAAC,OAAO,iBAAiB,CAAC,CAAC;AAC9D,eAAe,iBAAiB,CAAC"}

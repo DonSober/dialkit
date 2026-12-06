@@ -1,8 +1,7 @@
 # Dependencies
 node_modules/
 
-# Build output (regenerated on install)
-dist/
+# Build output (dist/ is committed so the repo installs from GitHub)
 .svelte-kit/
 *.tgz
 

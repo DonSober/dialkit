@@ -4,7 +4,8 @@
 > [Mekwek/dialkit](https://github.com/Mekwek/dialkit), reworked to run inside a SolidJS 2.0 project. The plain-JavaScript
 > (`vanilla`) adapter, which Solid 2 uses, now matches the upgraded React panel. See [FORK.md](FORK.md) for what changed.
 >
-> This repo holds source only; build with `npm install && npm run build`.
+> `dist/` is committed, so it installs straight from GitHub:
+> `bun add github:DonSober/dialkit#v2.3.0-solid.1`. Rebuild with `bun install && bun run build`.
 
 Live controls for tuning interfaces. Adjust values, compare versions, and edit animation timing in your running app.
 

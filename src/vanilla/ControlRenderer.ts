@@ -195,7 +195,8 @@ export function mountControlRenderer(host: HTMLElement, initial: ControlRenderer
   function createRow(level: Level, control: ControlMeta, topLevel: boolean): Row {
     const node = element('div', 'dialkit-control-wrapper');
     // After the level's last row: the host can hold more than rows (a panel's versions strip and hint tip).
-    const last = [...level.rows.values()].at(-1)?.node;
+    const rows = [...level.rows.values()];
+    const last = rows[rows.length - 1]?.node;
     if (last)
       last.after(node);
     else
